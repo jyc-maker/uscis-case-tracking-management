@@ -1,0 +1,19 @@
+{
+  "name": "uscis-check-status",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Look up USCIS case status on the public Case Status Online page and report it as structured records.",
+  "main": "src/index.js",
+  "bin": {
+    "check-status": "bin/check-status.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright": "^1.40.0"
+  }
+}

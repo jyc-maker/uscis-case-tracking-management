@@ -1,0 +1,5 @@
+node_modules/
+# Local status history holds client receipt numbers. Never commit it.
+*.history.json
+history.json
+receipts*.txt

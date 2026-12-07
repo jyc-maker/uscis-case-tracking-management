@@ -1,0 +1,5 @@
+# Check every receipt in receipts.txt twice a day, at 7:00 AM and 3:00 PM
+# (machine's local time; set CRON_TZ if the machine is not on Eastern time).
+# Only changes and errors are written to the log.
+CRON_TZ=America/New_York
+0 7,15 * * * cd /path/to/tools/check-status && node bin/check-status.js --file /secure/path/receipts.txt --changed-only --format summary >> /secure/path/status-changes.log 2>&1
