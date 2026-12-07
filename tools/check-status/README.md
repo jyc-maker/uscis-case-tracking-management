@@ -85,6 +85,15 @@ lookup never overwrites the last good result, and errors are always reported.
 At the default pace (5 to 7 seconds between lookups plus page time), 100 cases
 take roughly 15 to 20 minutes per run.
 
+## Known blocker (2026-12-07)
+
+On a live check from a firm computer, egov.uscis.gov answered with HTTP 403 and a
+Cloudflare "Performing security verification" page with a "Verify you are human"
+checkbox, before any receipt was entered. This tool does not try to get past
+that page, so for now every run ends with `blocked: ...`. Unattended
+twice-daily checks need a source that allows automated access, such as the
+official USCIS Case Status API (developer.uscis.gov).
+
 ## Rules built in
 
 - **No CAPTCHA or bot-check workarounds.** A 403 or 429 response, an

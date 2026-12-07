@@ -68,9 +68,10 @@ function extractStatus(receipt) {
 
   // 3. Blocked / bot check. We never try to get past these.
   const captchaFrame = body.querySelector(
-    'iframe[src*="captcha" i], iframe[title*="captcha" i], .g-recaptcha, .h-captcha, #challenge-form'
+    'iframe[src*="captcha" i], iframe[title*="captcha" i], iframe[src*="challenges.cloudflare.com"], ' +
+      'input[name="cf-turnstile-response"], .cf-turnstile, .g-recaptcha, .h-captcha, #challenge-form'
   );
-  const blockedRe = /captcha|verify (?:that )?you are (?:a )?human|are you a robot|access denied|request unsuccessful|unusual traffic|too many requests|request blocked/i;
+  const blockedRe = /captcha|performing security verification|verif(?:y|ies) you are not a bot|just a moment\.\.\.|verify (?:that )?you are (?:a )?human|are you a robot|access denied|request unsuccessful|unusual traffic|too many requests|request blocked/i;
   if (captchaFrame || (blockedRe.test(bodyText) && bodyText.length < 3000)) {
     return { kind: 'blocked', message: bodyText.slice(0, 300) };
   }

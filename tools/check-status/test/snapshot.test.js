@@ -48,6 +48,21 @@ test('recognises an access-denied page', async () => {
   assert.equal(r.kind, 'blocked');
 });
 
+test('recognises the Cloudflare security check egov.uscis.gov shows', async () => {
+  const r = await extractFrom(fixture('cloudflare-challenge.html'), 'IOE0000000000');
+  assert.equal(r.kind, 'blocked');
+});
+
+test('Cloudflare check served with HTTP 200 still stops the run', async () => {
+  const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
+    launchBrowser: routedLauncher(() => html(fixture('cloudflare-challenge.html'))),
+    delayMs: 0,
+    timeoutMs: 10000,
+  });
+  assert.match(recs[0].error, /^blocked: CAPTCHA or bot check shown/);
+  assert.match(recs[1].error, /^skipped:/);
+});
+
 test('a page without a result yet reads as none', async () => {
   const r = await extractFrom(fixture('app.html'), 'IOE0000000000');
   assert.equal(r.kind, 'none');
