@@ -16,6 +16,15 @@ npm install
 npx playwright install chromium   # one time, downloads the browser
 ```
 
+Windows Command Prompt (use backslashes, and type the receipt number without `<` `>`):
+
+```
+cd tools\check-status
+npm install
+npx playwright install chromium
+node bin\check-status.js IOE1234567890
+```
+
 ## Use
 
 ```bash
