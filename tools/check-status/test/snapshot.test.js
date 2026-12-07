@@ -165,6 +165,7 @@ test('security check: notifies a person, waits, never touches it, then continues
     ...base,
     _waitWhenHeadless: true,
     pollMs: 100,
+    graceMs: 500,
     waitForPersonMs: 10000,
     delayMs: 0,
     jitterMs: 0,
@@ -188,6 +189,7 @@ test('security check nobody completes: stops after the wait, skips the rest', as
     ...base,
     _waitWhenHeadless: true,
     pollMs: 100,
+    graceMs: 300,
     waitForPersonMs: 800,
     delayMs: 0,
     timeoutMs: 10000,
@@ -197,4 +199,46 @@ test('security check nobody completes: stops after the wait, skips the rest', as
   assert.equal(notified, 1);
   assert.match(recs[0].error, /^blocked: security check was not completed within 1 s/);
   assert.match(recs[1].error, /^skipped:/);
+});
+
+test('403 check page drawn late by JavaScript is still handed to a person', async () => {
+  let personDone = false;
+  let notified = 0;
+  const late = '<html><head><title>Loading</title></head><body><div id="x"></div><script>' +
+    'setTimeout(() => { document.title = "Just a moment..."; document.getElementById("x").innerHTML = ' +
+    '"<h2>Performing security verification</h2><input type=hidden name=cf-turnstile-response>"; }, 1200);' +
+    'setInterval(() => location.reload(), 2500);</script></body></html>';
+  const recs = await checkReceipts(['IOE0000000000'], {
+    ...base,
+    _waitWhenHeadless: true,
+    pollMs: 100,
+    settleMs: 5000,
+    graceMs: 500,
+    waitForPersonMs: 15000,
+    timeoutMs: 10000,
+    openContext: routedLauncher(() => (personDone ? html(fixture('app.html')) : html(late, 403))),
+    notify: () => {
+      notified++;
+      personDone = true;
+    },
+  });
+  assert.equal(notified, 1);
+  assert.equal(recs[0].error, null);
+  assert.equal(recs[0].status_title, 'Case Was Approved');
+});
+
+test('403 check that passes by itself and reloads into the form needs nobody', async () => {
+  let served = 0;
+  const autoPass = '<html><head><title>Just a moment...</title></head><body></body>' +
+    '<script>setTimeout(() => location.reload(), 300);</script></html>';
+  const recs = await checkReceipts(['IOE0000000000'], {
+    ...base,
+    _waitWhenHeadless: true,
+    pollMs: 100,
+    waitForPersonMs: 5000,
+    timeoutMs: 10000,
+    notify: () => assert.fail('should not need a person'),
+    openContext: routedLauncher(() => (served++ === 0 ? html(autoPass, 403) : html(fixture('app.html')))),
+  });
+  assert.equal(recs[0].error, null);
 });

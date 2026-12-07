@@ -18,6 +18,7 @@ function extractStatus(receipt) {
   const body = document.body;
   if (!body) return { kind: 'none' };
   const bodyText = norm(body.innerText || body.textContent);
+  const pageTitle = norm(document.title);
 
   const visible = (el) => {
     const st = window.getComputedStyle(el);
@@ -72,11 +73,12 @@ function extractStatus(receipt) {
       'input[name="cf-turnstile-response"], .cf-turnstile, .g-recaptcha, .h-captcha, #challenge-form'
   );
   const blockedRe = /captcha|performing security verification|verif(?:y|ies) you are not a bot|just a moment\.\.\.|verify (?:that )?you are (?:a )?human|are you a robot|access denied|request unsuccessful|unusual traffic|too many requests|request blocked/i;
-  if (captchaFrame || (blockedRe.test(bodyText) && bodyText.length < 3000)) {
+  const titleSaysCheck = /^just a moment|attention required|access denied/i.test(pageTitle);
+  if (captchaFrame || titleSaysCheck || (blockedRe.test(bodyText) && bodyText.length < 3000)) {
     // challenge: a check a person can complete (CAPTCHA, "Verify you are human").
     // Otherwise it's a refusal (access denied, too many requests).
-    const challenge = !!captchaFrame || /captcha|security verification|not a bot|verify (?:that )?you are (?:a )?human|are you a robot|just a moment/i.test(bodyText);
-    return { kind: 'blocked', challenge, message: bodyText.slice(0, 300) };
+    const challenge = !!captchaFrame || /^just a moment/i.test(pageTitle) || /captcha|security verification|not a bot|verify (?:that )?you are (?:a )?human|are you a robot|just a moment/i.test(bodyText);
+    return { kind: 'blocked', challenge, message: (bodyText || pageTitle).slice(0, 300) };
   }
 
   return { kind: 'none' };

@@ -69,7 +69,22 @@ async function readPage(page, receipt) {
  * never touches it. Bring the window forward, tell a person, and wait for the
  * page to move on by itself. Returns true when it cleared.
  */
+async function stillChallenged(page, receipt) {
+  try {
+    return isChallenge(await readPage(page, receipt));
+  } catch (_) {
+    return true; // page is navigating; look again
+  }
+}
+
 async function waitForPerson(page, receipt, opts) {
+  // Many checks pass by themselves within a few seconds ("Just a moment...").
+  // Wait quietly first, and only call a person if it is still there.
+  const graceEnd = Date.now() + (opts.graceMs == null ? 8000 : opts.graceMs);
+  while (Date.now() < graceEnd) {
+    await sleep(Math.min(opts.pollMs || 2000, 1000));
+    if (!(await stillChallenged(page, receipt))) return true;
+  }
   if (!opts.waitForPersonMs || (opts.headless && !opts._waitWhenHeadless)) return false;
   await page.bringToFront().catch(() => {});
   const minutes = Math.round(opts.waitForPersonMs / 60000) || 1;
@@ -79,13 +94,7 @@ async function waitForPerson(page, receipt, opts) {
   const deadline = Date.now() + opts.waitForPersonMs;
   while (Date.now() < deadline) {
     await sleep(opts.pollMs || 2000);
-    let found;
-    try {
-      found = await readPage(page, receipt);
-    } catch (_) {
-      continue; // page is navigating after the check
-    }
-    if (!isChallenge(found)) return true;
+    if (!(await stillChallenged(page, receipt))) return true;
   }
   return false;
 }
@@ -93,6 +102,25 @@ async function waitForPerson(page, receipt, opts) {
 /** Make sure we're past any security check. Throws BlockedError if not. */
 async function passGate(page, receipt, opts, httpStatus) {
   let found = await readPage(page, receipt);
+  // Cloudflare serves its check page with a 403 and draws the check with
+  // JavaScript a moment later (or passes it by itself and reloads into the real
+  // page). Give the page time to settle before deciding.
+  if ((httpStatus === 403 || httpStatus === 429) && found.kind !== 'blocked') {
+    await page.waitForLoadState('load', { timeout: opts.settleMs || 15000 }).catch(() => {});
+    const deadline = Date.now() + (opts.settleMs || 15000);
+    for (;;) {
+      try {
+        found = await readPage(page, receipt);
+        if (found.kind === 'blocked') break;
+        const formReady = await page.getByPlaceholder('EAC1234567890').or(page.getByLabel(/Enter a Receipt Number/i)).first().isVisible();
+        if (formReady) return; // the check passed by itself
+      } catch (_) {
+        /* page is navigating */
+      }
+      if (Date.now() > deadline) break;
+      await sleep(500);
+    }
+  }
   if (isChallenge(found)) {
     if (await waitForPerson(page, receipt, opts)) {
       await page.waitForLoadState('domcontentloaded').catch(() => {});
