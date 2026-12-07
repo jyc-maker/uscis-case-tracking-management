@@ -3,4 +3,4 @@
 # Only changes and errors are written to the log. The browser opens in a visible
 # window (DISPLAY), so someone signed in can complete a security check if shown.
 CRON_TZ=America/New_York
-0 7,15 * * * DISPLAY=:0 cd /path/to/tools/check-status && node bin/check-status.js --file /secure/path/receipts.txt --changed-only --format summary >> /secure/path/status-changes.log 2>&1
+0 7,15 * * * cd /path/to/tools/check-status && DISPLAY=:0 node bin/check-status.js --file /secure/path/receipts.txt --changed-only --format summary >> /secure/path/status-changes.log 2>&1
