@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><title>Case Status Online</title></head>
+<body>
+  <div class="alert-banner"><strong>ALERT:</strong> Some Form I-130 and Form I-751 receipt numbers now begin with IOE.</div>
+  <main>
+    <h1>Case Status Online</h1>
+    <div id="form">
+      <label for="r">Enter a Receipt Number</label>
+      <input id="r" placeholder="EAC1234567890" />
+      <button id="go" type="button" disabled>Check Status</button>
+    </div>
+    <div id="out"></div>
+  </main>
+  <script>
+    const input = document.getElementById('r');
+    const go = document.getElementById('go');
+    input.addEventListener('input', () => { go.disabled = !input.value.trim(); });
+    go.addEventListener('click', () => {
+      const rn = input.value.trim();
+      setTimeout(() => {
+        const out = document.getElementById('out');
+        if (rn === 'IOE0000000009') {
+          out.innerHTML = '<p>Error: The receipt number entered is invalid.</p>';
+          return;
+        }
+        out.innerHTML =
+          '<div><h2>Case Was Approved</h2><p>On November 20, 2026, we approved your Form I-765, Application for Employment Authorization, Receipt Number ' +
+          rn + '. We will mail your approval notice.</p></div>';
+      }, 400);
+    });
+  </script>
+</body></html>
