@@ -11,7 +11,7 @@
  *    (or the nearest heading before it).
  *  - error: the smallest element whose text starts with "Error:".
  *  - blocked: a CAPTCHA / bot check / access-denied page.
- * Returns { kind: 'result'|'error'|'blocked'|'none', title, detail, message }.
+ * Returns { kind: 'result'|'error'|'blocked'|'none', title, detail, message, challenge }.
  */
 function extractStatus(receipt) {
   const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -73,7 +73,10 @@ function extractStatus(receipt) {
   );
   const blockedRe = /captcha|performing security verification|verif(?:y|ies) you are not a bot|just a moment\.\.\.|verify (?:that )?you are (?:a )?human|are you a robot|access denied|request unsuccessful|unusual traffic|too many requests|request blocked/i;
   if (captchaFrame || (blockedRe.test(bodyText) && bodyText.length < 3000)) {
-    return { kind: 'blocked', message: bodyText.slice(0, 300) };
+    // challenge: a check a person can complete (CAPTCHA, "Verify you are human").
+    // Otherwise it's a refusal (access denied, too many requests).
+    const challenge = !!captchaFrame || /captcha|security verification|not a bot|verify (?:that )?you are (?:a )?human|are you a robot|just a moment/i.test(bodyText);
+    return { kind: 'blocked', challenge, message: bodyText.slice(0, 300) };
   }
 
   return { kind: 'none' };

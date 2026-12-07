@@ -10,19 +10,25 @@ report only the cases whose status changed.
 
 Node 18 or newer.
 
-```bash
-cd tools/check-status
-npm install
-npx playwright install chromium   # one time, downloads the browser
-```
+It drives the **Microsoft Edge** (default on Windows) or **Google Chrome**
+already installed on the computer, in a visible window, so no browser download
+is needed. `--browser chromium` uses Playwright's own browser instead (then run
+`npx playwright install chromium` once).
 
 Windows Command Prompt (use backslashes, and type the receipt number without `<` `>`):
 
 ```
 cd tools\check-status
 npm install
-npx playwright install chromium
 node bin\check-status.js IOE1234567890
+```
+
+macOS / Linux:
+
+```bash
+cd tools/check-status
+npm install
+node bin/check-status.js IOE1234567890
 ```
 
 ## Use
@@ -75,7 +81,8 @@ each record carries its own `error`.
 
 ## Twice a day
 
-Run with `--changed-only` on a schedule. History is kept in
+Run with `--changed-only` on a schedule, on a computer where someone is
+usually signed in during the run times, because a security check needs a person. History is kept in
 `~/.uscis-status/history.json` (or the path after `--history`). A failed
 lookup never overwrites the last good result, and errors are always reported.
 
@@ -85,21 +92,35 @@ lookup never overwrites the last good result, and errors are always reported.
 At the default pace (5 to 7 seconds between lookups plus page time), 100 cases
 take roughly 15 to 20 minutes per run.
 
-## Known blocker (2026-12-07)
+## When USCIS shows a security check
 
-On a live check from a firm computer, egov.uscis.gov answered with HTTP 403 and a
-Cloudflare "Performing security verification" page with a "Verify you are human"
-checkbox, before any receipt was entered. This tool does not try to get past
-that page, so for now every run ends with `blocked: ...`. Unattended
-twice-daily checks need a source that allows automated access, such as the
-official USCIS Case Status API (developer.uscis.gov).
+egov.uscis.gov sits behind Cloudflare. On 2026-12-07 it showed a "Verify you
+are human" check from a firm computer before the form loaded. When the tool
+meets a check like that it:
+
+1. brings the browser window to the front,
+2. notifies whoever is at the computer (console message, a beep, and a pop-up on Windows),
+3. waits, up to `--wait-minutes` (default 10), for **a person** to complete the
+   check in that window. The tool never clicks, solves or hides from it,
+4. carries on with the batch in the same window once the page moves on.
+
+If nobody completes it in time, that receipt gets `blocked: security check was
+not completed ...` and the rest of the batch is skipped. A plain refusal (access
+denied, HTTP 429 "too many requests") stops the run at once with no wait.
+
+The browser profile is saved (`--profile`, default `~/.uscis-status/browser-profile`),
+so cookies persist between runs as they would in a person's own browser. That
+often means the check doesn't come back on the next run, but it may.
+
+For runs with nobody at the computer, the official USCIS Case Status API
+(developer.uscis.gov) is the route that allows automated access.
 
 ## Rules built in
 
-- **No CAPTCHA or bot-check workarounds.** A 403 or 429 response, an
-  access-denied page or a CAPTCHA marks that record `blocked: ...`, and the rest
-  of the batch is marked `skipped: ...`. Nothing is retried. The browser is
-  stock Playwright Chromium with no disguise.
+- **No CAPTCHA or bot-check workarounds.** Security checks are left to a
+  person (see above). Anything not cleared marks that record `blocked: ...` and
+  the rest `skipped: ...`. Nothing is retried. The browser is the installed Edge
+  or Chrome with nothing done to hide that it is automated.
 - **Throttled:** one lookup at a time, 5 seconds plus up to 2 random seconds
   between lookups (`--delay` to change).
 - **No login.** Only the public lookup is used.

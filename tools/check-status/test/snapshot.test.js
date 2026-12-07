@@ -55,7 +55,8 @@ test('recognises the Cloudflare security check egov.uscis.gov shows', async () =
 
 test('Cloudflare check served with HTTP 200 still stops the run', async () => {
   const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
-    launchBrowser: routedLauncher(() => html(fixture('cloudflare-challenge.html'))),
+    ...base,
+    openContext: routedLauncher(() => html(fixture('cloudflare-challenge.html'))),
     delayMs: 0,
     timeoutMs: 10000,
   });
@@ -68,28 +69,28 @@ test('a page without a result yet reads as none', async () => {
   assert.equal(r.kind, 'none');
 });
 
-// Fake site: decides per test what egov.uscis.gov answers.
+// Fake site: decides per test what egov.uscis.gov answers. Runs Playwright's
+// bundled Chromium headless with no saved profile.
 function routedLauncher(respond) {
   return async () => {
     const b = await chromium.launch(process.env.UPCS_CHROMIUM_PATH ? { executablePath: process.env.UPCS_CHROMIUM_PATH } : {});
-    const orig = b.newContext.bind(b);
-    b.newContext = async (o) => {
-      const ctx = await orig(o);
-      await ctx.route('**/*', (route) => {
-        const url = route.request().url();
-        if (!url.startsWith('https://egov.uscis.gov/')) return route.abort();
-        return route.fulfill(respond(url));
-      });
-      return ctx;
-    };
-    return b;
+    const ctx = await b.newContext();
+    ctx.on('close', () => b.close().catch(() => {}));
+    await ctx.route('**/*', (route) => {
+      const url = route.request().url();
+      if (!url.startsWith('https://egov.uscis.gov/')) return route.abort();
+      return route.fulfill(respond(url));
+    });
+    return ctx;
   };
 }
 const html = (body, status = 200) => ({ status, contentType: 'text/html', body });
+const base = { headless: true, profileDir: null };
 
 test('end to end: fills the form, waits for the in-place result, parses it', async () => {
   const rec = await checkStatus('ioe-000-000-0000', {
-    launchBrowser: routedLauncher(() => html(fixture('app.html'))),
+    ...base,
+    openContext: routedLauncher(() => html(fixture('app.html'))),
     timeoutMs: 10000,
   });
   assert.equal(rec.error, null);
@@ -103,7 +104,8 @@ test('end to end: fills the form, waits for the in-place result, parses it', asy
 test('batch: invalid input and page errors become records, not crashes', async () => {
   const seen = [];
   const recs = await checkReceipts(['bogus', 'IOE0000000000', 'IOE0000000009'], {
-    launchBrowser: routedLauncher(() => html(fixture('app.html'))),
+    ...base,
+    openContext: routedLauncher(() => html(fixture('app.html'))),
     delayMs: 200,
     jitterMs: 0,
     timeoutMs: 10000,
@@ -119,7 +121,8 @@ test('batch: invalid input and page errors become records, not crashes', async (
 test('batch: a 403 stops the run and skips the rest without retrying', async () => {
   let hits = 0;
   const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
-    launchBrowser: routedLauncher(() => {
+    ...base,
+    openContext: routedLauncher(() => {
       hits++;
       return html(fixture('blocked.html'), 403);
     }),
@@ -133,7 +136,8 @@ test('batch: a 403 stops the run and skips the rest without retrying', async () 
 
 test('batch: a bot-check page served with 200 also stops the run', async () => {
   const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
-    launchBrowser: routedLauncher(() => html('<html><body><h1>Please verify you are a human</h1><iframe title="captcha challenge"></iframe></body></html>')),
+    ...base,
+    openContext: routedLauncher(() => html('<html><body><h1>Please verify you are a human</h1><iframe title="captcha challenge"></iframe></body></html>')),
     delayMs: 0,
     timeoutMs: 10000,
   });
@@ -143,8 +147,54 @@ test('batch: a bot-check page served with 200 also stops the run', async () => {
 
 test('a result that never appears times out with a clear error', async () => {
   const rec = await checkStatus('IOE0000000000', {
-    launchBrowser: routedLauncher(() => html(fixture('error.html').replace(/<div class="css-err">.*?<\/div>/, '').replace(' disabled', ''))),
+    ...base,
+    openContext: routedLauncher(() => html(fixture('error.html').replace(/<div class="css-err">.*?<\/div>/, '').replace(' disabled', ''))),
     timeoutMs: 1500,
   });
   assert.match(rec.error, /^timed out after 1500 ms/);
+});
+
+test('security check: notifies a person, waits, never touches it, then continues', async () => {
+  let personDone = false;
+  const notes = [];
+  const challengeThatReloads = fixture('cloudflare-challenge.html').replace(
+    '</body>',
+    '<script>setInterval(() => location.reload(), 300);</script></body>'
+  );
+  const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
+    ...base,
+    _waitWhenHeadless: true,
+    pollMs: 100,
+    waitForPersonMs: 10000,
+    delayMs: 0,
+    jitterMs: 0,
+    timeoutMs: 10000,
+    openContext: routedLauncher(() => (personDone ? html(fixture('app.html')) : html(challengeThatReloads, 403))),
+    notify: (msg) => {
+      notes.push(msg);
+      setTimeout(() => (personDone = true), 500); // the person completes the check
+    },
+  });
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /complete it yourself/);
+  assert.equal(recs[0].error, null);
+  assert.equal(recs[0].status_title, 'Case Was Approved');
+  assert.equal(recs[1].error, null);
+});
+
+test('security check nobody completes: stops after the wait, skips the rest', async () => {
+  let notified = 0;
+  const recs = await checkReceipts(['IOE0000000000', 'IOE0000000001'], {
+    ...base,
+    _waitWhenHeadless: true,
+    pollMs: 100,
+    waitForPersonMs: 800,
+    delayMs: 0,
+    timeoutMs: 10000,
+    openContext: routedLauncher(() => html(fixture('cloudflare-challenge.html'), 403)),
+    notify: () => notified++,
+  });
+  assert.equal(notified, 1);
+  assert.match(recs[0].error, /^blocked: security check was not completed within 1 s/);
+  assert.match(recs[1].error, /^skipped:/);
 });

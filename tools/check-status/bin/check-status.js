@@ -2,7 +2,7 @@
 'use strict';
 
 const fs = require('fs');
-const { checkReceipts } = require('../src/checker');
+const { checkReceipts, DEFAULTS, DEFAULT_PROFILE_DIR } = require('../src/checker');
 const { parseReceiptList } = require('../src/receipt');
 const { summaryLine } = require('../src/parse');
 const { DEFAULT_HISTORY, loadHistory, saveHistory, applyHistory } = require('../src/history');
@@ -23,13 +23,19 @@ Options:
       --delay <seconds>   Pause between lookups (default 5, plus up to 2 random)
       --timeout <seconds> Page load and result wait (default 30)
       --format <fmt>      both | summary | json   (default both)
-      --headed            Show the browser window
+      --browser <name>    msedge | chrome | chromium  (default ${DEFAULTS.browser});
+                          msedge and chrome use the copy installed on this computer
+      --profile <dir>     Saved browser profile (default ${DEFAULT_PROFILE_DIR})
+      --wait-minutes <n>  If USCIS shows a security check, bring the window forward,
+                          notify, and wait up to n minutes for a person to complete
+                          it (default 10; 0 = stop at once). The tool never clicks it.
+      --headless          No visible window (a security check then stops the run)
   -h, --help              Show this help
 
 Exit codes: 0 all lookups succeeded, 1 at least one record has an error, 2 bad usage.`;
 
 function parseArgs(argv) {
-  const o = { receipts: [], file: null, history: null, changedOnly: false, delay: 5, timeout: 30, format: 'both', headed: false };
+  const o = { receipts: [], file: null, history: null, changedOnly: false, delay: 5, timeout: 30, format: 'both', headless: false, browser: DEFAULTS.browser, profile: DEFAULT_PROFILE_DIR, waitMinutes: 10 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -46,7 +52,10 @@ function parseArgs(argv) {
       case '--delay': o.delay = Number(next()); break;
       case '--timeout': o.timeout = Number(next()); break;
       case '--format': o.format = next(); break;
-      case '--headed': o.headed = true; break;
+      case '--headless': o.headless = true; break;
+      case '--browser': o.browser = next(); break;
+      case '--profile': o.profile = next(); break;
+      case '--wait-minutes': o.waitMinutes = Number(next()); break;
       default:
         if (a.startsWith('-')) throw new Error(`unknown option ${a}`);
         o.receipts.push(a);
@@ -55,6 +64,8 @@ function parseArgs(argv) {
   if (o.changedOnly && !o.history) o.history = DEFAULT_HISTORY;
   if (!['both', 'summary', 'json'].includes(o.format)) throw new Error(`--format must be both, summary or json`);
   if (!(o.delay >= 0)) throw new Error('--delay must be a number of seconds');
+  if (!['msedge', 'chrome', 'chromium'].includes(o.browser)) throw new Error('--browser must be msedge, chrome or chromium');
+  if (!(o.waitMinutes >= 0)) throw new Error('--wait-minutes must be 0 or more');
   if (!(o.timeout > 0)) throw new Error('--timeout must be a positive number of seconds');
   return o;
 }
@@ -90,7 +101,10 @@ async function main() {
   let records = await checkReceipts(receipts, {
     delayMs: o.delay * 1000,
     timeoutMs: o.timeout * 1000,
-    headless: !o.headed,
+    headless: o.headless,
+    browser: o.browser,
+    profileDir: o.profile,
+    waitForPersonMs: o.waitMinutes * 60000,
     // Print summary lines as results arrive in batch runs.
     onRecord: live ? (r) => console.log(summaryLine(r)) : undefined,
   });
