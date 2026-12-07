@@ -38,6 +38,14 @@ test('extracts title and paragraph from a result page, ignoring the alert and ex
   assert.doesNotMatch(r.detail, /ALERT|Related Tools|Enter Another/);
 });
 
+test('reads the result area as structured on the live site (2026-12-07)', async () => {
+  const r = await extractFrom(fixture('live-result.html'), 'IOE0000000000');
+  assert.equal(r.kind, 'result');
+  assert.equal(r.title, 'USCIS Is currently Processing the Case');
+  assert.match(r.detail, /^As of March 3, 2026, USCIS is still processing your Form I-526E, Immigrant Petition by Regional Center Investor, Receipt Number IOE0000000000\./);
+  assert.match(r.detail, /new mailing address\.$/);
+});
+
 test('extracts the page error message', async () => {
   const r = await extractFrom(fixture('error.html'), 'IOE0000000000');
   assert.deepEqual(r, { kind: 'error', message: 'Error: Please enter an application receipt number.' });

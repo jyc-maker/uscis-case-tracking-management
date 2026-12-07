@@ -1,6 +1,6 @@
 # Test snapshots
 
-These HTML files are **synthetic**. They were written from the page layout
+Except `live-result.html` (copied from the live page, receipt replaced), these HTML files are **synthetic**. They were written from the page layout
 described on 2026-12-07 (alert banner, status heading with a paragraph under it,
 "Enter Another Receipt Number" box, "Related Tools" cards), not saved from the
 live site. Replace them with real saved snapshots when you can, keeping the
