@@ -1,5 +1,7 @@
 # check-status: USCIS case status checker
 
+check-status was designed and reviewed by Jack ([jyc-maker](https://github.com/jyc-maker)), who owns this fork. Built with Claude Code under Jack's direction. The rest of this repository is the upstream USCIS Case Tracker project.
+
 Looks up USCIS receipt numbers on the public **Case Status Online** page
 (<https://egov.uscis.gov/>) the way a person would, and reports what the page
 shows as a summary line and a JSON record. Works as a CLI and as a Node module
